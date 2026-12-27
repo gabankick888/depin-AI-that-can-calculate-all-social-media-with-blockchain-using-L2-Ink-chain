@@ -1,0 +1,141 @@
+
+// SPDX-License-Identifier: MIT
+pragma solidity ^0.8.20;
+
+contract DePINSocialAI {
+
+    address public owner;
+
+    uint256 public totalNodes;
+    uint256 public totalReports;
+
+    struct SocialProfile {
+        address wallet;
+        uint256 totalFollowers;
+        uint256 engagementScore;
+        uint256 influenceScore;
+        uint256 lastUpdate;
+    }
+
+    struct Node {
+        address operator;
+        uint256 reputation;
+        bool active;
+    }
+
+    struct AIReport {
+        address wallet;
+        uint256 followers;
+        uint256 engagement;
+        uint256 reach;
+        uint256 influence;
+        string platform;
+        string reportHash;
+        uint256 timestamp;
+    }
+
+    mapping(address => SocialProfile) public profiles;
+    mapping(address => Node) public nodes;
+
+    AIReport[] public reports;
+
+    event NodeRegistered(address indexed operator);
+    event AnalyticsSubmitted(
+        address indexed wallet,
+        string platform,
+        uint256 influence
+    );
+
+    event RewardIssued(address indexed node, uint256 amount);
+
+    modifier onlyOwner() {
+        require(msg.sender == owner, "Not owner");
+        _;
+    }
+
+    constructor() {
+        owner = msg.sender;
+    }
+
+    // Register DePIN computing node
+    function registerNode() external {
+        require(!nodes[msg.sender].active, "Already registered");
+
+        nodes[msg.sender] = Node(
+            msg.sender,
+            100,
+            true
+        );
+
+        totalNodes++;
+
+        emit NodeRegistered(msg.sender);
+    }
+
+    // AI node submits social media analytics
+    function submitAnalytics(
+        address user,
+        string calldata platform,
+        uint256 followers,
+        uint256 engagement,
+        uint256 reach,
+        uint256 influence,
+        string calldata reportHash
+    ) external {
+        require(nodes[msg.sender].active, "Not a node");
+        require(user != address(0), "Invalid user");
+
+        require(influence <= 10000, "Invalid score");
+
+        profiles[user] = SocialProfile(
+            user,
+            followers,
+            engagement,
+            influence,
+            block.timestamp
+        );
+
+        reports.push(AIReport(
+            user,
+            followers,
+            engagement,
+            reach,
+            influence,
+            platform,
+            reportHash,
+            block.timestamp
+        ));
+
+        totalReports++;
+
+        nodes[msg.sender].reputation += 1;
+
+        emit AnalyticsSubmitted(
+            user,
+            platform,
+            influence
+        );
+    }
+
+    // DePIN node reward
+    function rewardNode(
+        address node,
+        uint256 amount
+    ) external onlyOwner {
+        require(nodes[node].active, "Inactive node");
+
+        emit RewardIssued(node, amount);
+    }
+
+    function getReportCount()
+        external view returns(uint256)
+    {
+        return reports.length;
+    }
+
+    function getReport(
+        uint256 index
+    ) external view returns(AIReport memory) {
+        return reports[index];
+    }
+}
